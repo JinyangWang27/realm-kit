@@ -6,7 +6,10 @@ use realmkit_spec::{
     SpecError, Stat, Stats, WorldSpec, BASIC_POWER,
 };
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::OnceLock,
+};
 
 mod battle;
 mod character;
@@ -37,6 +40,9 @@ pub use state::*;
 #[derive(Clone)]
 pub struct Engine<'w> {
     world: &'w WorldSpec,
+    /// The world's revision once something has asked for it: working it out
+    /// hashes the whole world, and the borrowed world cannot change.
+    revision: OnceLock<String>,
     state: GameState,
 }
 
@@ -105,6 +111,7 @@ impl<'w> Engine<'w> {
         });
         let mut engine = Self {
             world,
+            revision: OnceLock::new(),
             state: GameState {
                 stations: BTreeMap::new(),
                 departed: BTreeMap::new(),
@@ -434,7 +441,7 @@ impl<'w> Engine<'w> {
         SaveSnapshot {
             save_format_version: SAVE_FORMAT_VERSION,
             package_id: self.world.world.id.clone(),
-            package_revision: self.world.revision(),
+            package_revision: self.revision.get_or_init(|| self.world.revision()).clone(),
             player_route_id: DEFAULT_ROUTE.into(),
             state: self.state.clone(),
         }
@@ -445,6 +452,8 @@ impl<'w> Engine<'w> {
     pub fn restore(world: &'w WorldSpec, snapshot: SaveSnapshot) -> Result<Self, EngineError> {
         let mut engine = Self::initial(world, 0)?;
         save::check(world, &engine.state, &snapshot).map_err(EngineError::InvalidSave)?;
+        // The check has just matched it to the world's own.
+        engine.revision = OnceLock::from(snapshot.package_revision);
         engine.state = snapshot.state;
         Ok(engine)
     }
