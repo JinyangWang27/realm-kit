@@ -77,6 +77,21 @@ fn commands_have_a_readable_wire_shape() {
 }
 
 #[test]
+fn a_snapshot_names_the_worlds_revision_before_and_after_commands() {
+    let world = WorldSpec::from_files(arena_files).unwrap();
+    let mut played = Engine::new(&world).unwrap();
+    assert_eq!(played.snapshot().package_revision, world.revision());
+    played.execute(Look).unwrap();
+    played.execute(Move(North)).unwrap();
+    assert_eq!(played.snapshot().package_revision, world.revision());
+
+    let mut resumed = Engine::restore(&world, played.snapshot()).unwrap();
+    assert_eq!(resumed.snapshot(), played.snapshot());
+    resumed.execute(Look).unwrap();
+    assert_eq!(resumed.snapshot().package_revision, world.revision());
+}
+
+#[test]
 fn snapshots_of_another_format_are_refused_by_version() {
     let world = WorldSpec::from_files(arena_files).unwrap();
     let mut json: serde_json::Value =
