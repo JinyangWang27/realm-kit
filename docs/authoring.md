@@ -286,9 +286,9 @@ author need not expand them by hand:
   give later facts a `when` on what reveals them: the journal grows with
   each step instead of waiting for a final conclusion choice.
 - **A hub of questions.** Give each question an `id` and `once: true`, and
-  each answer a `back: true` choice to the hub. Once the last question is
-  used, the back choice becomes the hub's own leaving, so no flags, `not`
-  conditions or rewriting are needed.
+  each answer a `back: true` choice to the hub. An answer with no other choice
+  lists the hub's remaining questions and its leaving under it, so no flags,
+  `not` conditions or copied choices are needed.
 - **An offer the player cannot take yet.** Give the choice `blocked_text`; it
   stays in the list as unavailable with that reason, as a locked exit does,
   so the player learns the price or the missing proof.

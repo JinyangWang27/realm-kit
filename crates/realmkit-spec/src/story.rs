@@ -257,9 +257,9 @@ pub struct DialogueChoice {
     /// Once taken, never offered again, such as a question asked.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub once: bool,
-    /// Returns to `next`, such as a hub of questions, while it still offers
-    /// something besides ending the conversation; after that it is replaced
-    /// by the hub's own choices that end it.
+    /// Returns to `next`, such as a hub of questions. Where it is the only
+    /// reply, or the hub offers only ending the conversation, the hub's own
+    /// choices are listed in its place.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub back: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]

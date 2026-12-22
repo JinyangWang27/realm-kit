@@ -3,7 +3,7 @@
 use super::*;
 
 /// A choice as a conversation lists it, with the node it belongs to: the
-/// current one, or the hub a used-up back choice gives way to.
+/// current one, or a hub whose choices stand in for a back choice.
 pub(crate) struct Listed<'a> {
     pub node: &'a Id,
     pub choice: &'a DialogueChoice,
@@ -55,10 +55,11 @@ fn open(
         && !offers_locked_quest(world, state, choice)
 }
 
-/// The choices offered at `node`, in authored order. A back choice stays
-/// while its hub offers something besides leaving; then it gives way to the
-/// hub's own choices that end the conversation. A choice whose condition
-/// fails is listed as unavailable when it has blocked text.
+/// The choices offered at `node`, in authored order. A choice whose condition
+/// fails is listed as unavailable when it has blocked text. A back choice gives
+/// way to what its hub lists when it is the node's only reply, so an answer
+/// stands over the questions still to ask, and beside other replies once the
+/// hub offers only leaving.
 pub(crate) fn choices<'a>(
     world: &'a WorldSpec,
     state: &GameState,
@@ -66,62 +67,83 @@ pub(crate) fn choices<'a>(
     node: &str,
 ) -> Vec<Listed<'a>> {
     let (dialogue, here) = speaking(world, npc, node);
-    let mut listed = Vec::new();
-    // Shown as unavailable: not taken, and refused only by its condition.
-    let blocked = |node: &Id, choice: &DialogueChoice| {
-        choice.blocked_text.is_some()
-            && !allowed(state, choice.requires.as_ref())
-            && !taken(state, &dialogue.id, node, choice)
-    };
-    for choice in &here.choices {
-        if !open(world, state, &dialogue.id, &here.id, choice) {
-            if blocked(&here.id, choice) {
-                listed.push(Listed {
-                    node: &here.id,
-                    choice,
-                    available: false,
-                });
-            }
-            continue;
-        }
-        let hub = dialogue
-            .nodes
-            .iter()
-            .find(|n| choice.back && n.id == *choice.next.as_ref().unwrap());
-        let Some(hub) = hub else {
-            listed.push(Listed {
-                node: &here.id,
-                choice,
-                available: true,
-            });
-            continue;
-        };
-        let offered: Vec<&DialogueChoice> = hub
-            .choices
-            .iter()
-            .filter(|c| open(world, state, &dialogue.id, &hub.id, c))
-            .collect();
-        // A locked question still listed at the hub is worth going back to.
-        let leads_on = hub
-            .choices
-            .iter()
-            .filter(|c| c.next.is_some())
-            .any(|c| offered.contains(&c) || blocked(&hub.id, c));
-        if leads_on {
-            listed.push(Listed {
-                node: &here.id,
-                choice,
-                available: true,
-            });
-        } else {
-            listed.extend(offered.into_iter().map(|choice| Listed {
-                node: &hub.id,
-                choice,
-                available: true,
-            }));
+    let own = |node| own_choices(world, state, dialogue, node);
+    let mut all = Vec::new();
+    for reply in own(standing_in(world, state, dialogue, here)) {
+        let at_hub = hub_of(dialogue, &reply).map(own);
+        match at_hub.filter(|listed| listed.iter().all(|l| l.choice.next.is_none())) {
+            Some(leaving) => all.extend(leaving),
+            None => all.push(reply),
         }
     }
-    listed
+    all
+}
+
+/// The node whose choices `here` lists: itself, or, while the only reply is a
+/// back choice, the hub that leads to. Hubs that only lead back to each other
+/// list their own, so the player can still go between them.
+fn standing_in<'a>(
+    world: &WorldSpec,
+    state: &GameState,
+    dialogue: &'a Dialogue,
+    here: &'a DialogueNode,
+) -> &'a DialogueNode {
+    let mut passed = vec![&here.id];
+    let mut at = here;
+    loop {
+        let own = own_choices(world, state, dialogue, at);
+        let [only_reply] = own.as_slice() else {
+            return at;
+        };
+        let Some(hub) = hub_of(dialogue, only_reply) else {
+            return at;
+        };
+        if passed.contains(&&hub.id) {
+            return here;
+        }
+        passed.push(&hub.id);
+        at = hub;
+    }
+}
+
+/// The node an available back choice returns to.
+fn hub_of<'a>(dialogue: &'a Dialogue, reply: &Listed) -> Option<&'a DialogueNode> {
+    let next = reply.choice.next.as_ref()?;
+    let goes_back = reply.available && reply.choice.back;
+    dialogue.nodes.iter().find(|n| goes_back && n.id == *next)
+}
+
+/// The choices authored at `node` that show now, back choices as they are.
+fn own_choices<'a>(
+    world: &WorldSpec,
+    state: &GameState,
+    dialogue: &Dialogue,
+    node: &'a DialogueNode,
+) -> Vec<Listed<'a>> {
+    let choices = node.choices.iter();
+    choices
+        .filter_map(|choice| listed(world, state, dialogue, node, choice))
+        .collect()
+}
+
+/// `choice` as `node` lists it now; `None` while it is hidden.
+fn listed<'a>(
+    world: &WorldSpec,
+    state: &GameState,
+    dialogue: &Dialogue,
+    node: &'a DialogueNode,
+    choice: &'a DialogueChoice,
+) -> Option<Listed<'a>> {
+    let available = open(world, state, &dialogue.id, &node.id, choice);
+    // Shown as unavailable: not taken, and refused only by its condition.
+    let blocked = choice.blocked_text.is_some()
+        && !allowed(state, choice.requires.as_ref())
+        && !taken(state, &dialogue.id, &node.id, choice);
+    (available || blocked).then_some(Listed {
+        node: &node.id,
+        choice,
+        available,
+    })
 }
 
 /// Whether taking the choice would be refused because a quest it accepts

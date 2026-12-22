@@ -1171,15 +1171,17 @@ A choice may also carry:
   keeps them valid, while removing a taken choice's ID makes the save
   unloadable.
 - `back: true`: the choice returns to its `next` node, typically a hub of
-  questions. While that hub still lists a choice that leads on (one with a
-  `next`), even a locked one shown with its `blocked_text`, the back choice
-  is listed as authored. Once it offers only
-  choices that end the conversation, the back choice is replaced by those
-  choices, in their place in the list and with their own text and effects:
-  "Back to the questions" becomes the hub's own "Leave" exactly when the last
-  question is used, and nothing that leaving does is lost. With no such
-  choice at the hub, the back choice disappears. A back choice needs a
-  `next` and has no effects of its own (`invalid_back`).
+  questions. Where it is the only choice its node lists, what the hub lists
+  stands in its place, with the hub's own text, conditions, effects and `once`:
+  an answer is read over the questions still to ask, and none costs a step
+  back. Beside other choices (a follow-up question) it is listed as authored
+  while the hub still lists one that leads on (one with a `next`), even a
+  locked one shown with its `blocked_text`; once the hub lists only choices
+  that end the conversation, those replace it there too. The hub's own text is
+  not shown again unless the player goes back to it, so write nothing there
+  that is not also said on the way in. With nothing listed at the hub, the
+  back choice disappears. A back choice needs a `next` and has no effects of
+  its own (`invalid_back`).
 
 ```json
 {

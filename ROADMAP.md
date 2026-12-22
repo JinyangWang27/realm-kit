@@ -1309,8 +1309,8 @@ dialogue in the opening town would otherwise duplicate content.
    keyed by each field's JSON path), chosen when the package is loaded, and
    saves bind to a revision of the rules alone, so they move between
    languages and survive prose fixes. Also delivered, from the original
-   game's dialogue: choices asked `once`, `back` choices that become
-   the hub's own leaving when its questions are used up, and `blocked_text`
+   game's dialogue: choices asked `once`, `back` choices that give
+   way to the hub's own under an answer, and `blocked_text`
    that lists an unmet choice with its reason, the way a locked exit is.
 6. **M5f — start choices · delivered**. A route's authored start
    questions at New Game, each option an ordered effect list applied to the

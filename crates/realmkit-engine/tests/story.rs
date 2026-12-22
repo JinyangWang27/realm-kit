@@ -330,7 +330,7 @@ fn a_choice_that_accepts_a_locked_quest_waits_for_it() {
 }
 
 #[test]
-fn a_hub_of_ask_once_questions_is_used_up_and_back_turns_into_leaving() {
+fn an_answer_stands_over_the_hub_s_questions_until_they_are_used_up() {
     let mut world = archive();
     // Leaving the hub marks the visit, to show the stand-in keeps its effects.
     let pell = world.dialogues.iter_mut().find(|d| d.id == "pell").unwrap();
@@ -348,13 +348,12 @@ fn a_hub_of_ask_once_questions_is_used_up_and_back_turns_into_leaving() {
     ];
     assert_eq!(texts(&engine), all);
     engine.execute(ChooseDialogue(1)).unwrap();
-    // A question remains, so back leads back to the hub, without the asked one.
-    assert_eq!(texts(&engine), ["Let me ask something else."]);
-    engine.execute(ChooseDialogue(1)).unwrap();
+    // The answer lists what the hub does, without the question asked.
+    assert_eq!(engine.state().dialogue.as_ref().unwrap().node, "founders");
     assert_eq!(texts(&engine), all[1..]);
     let saved = engine.snapshot();
     engine.execute(ChooseDialogue(1)).unwrap();
-    // The last question is used: back is now the hub's own leaving.
+    // The last question is used: only the hub's own leaving is left.
     assert_eq!(texts(&engine), ["That is all. Thank you."]);
     let events = engine.execute(ChooseDialogue(1)).unwrap();
     assert!(events.contains(&Event::StoryFlagSet {
@@ -406,22 +405,34 @@ fn a_save_cannot_have_asked_a_question_that_does_not_exist() {
     assert!(Engine::restore(&world, snapshot).is_err());
 }
 
-#[test]
-fn back_stays_while_the_hub_lists_a_locked_question() {
+/// The quiet archive with Pell's node `id` changed by `edit`.
+fn with_node(id: &str, edit: impl Fn(&mut DialogueNode)) -> WorldSpec {
     let mut world = archive();
     let pell = world.dialogues.iter_mut().find(|d| d.id == "pell").unwrap();
-    let hub = pell.nodes.iter_mut().find(|n| n.id == "questions").unwrap();
-    hub.choices[1].requires = Some(Condition::Flag {
-        flag: "vault_open".into(),
-    });
-    hub.choices[1].blocked_text = Some("She is not ready to say.".into());
-    let mut engine = reader(&world);
+    edit(pell.nodes.iter_mut().find(|n| n.id == id).unwrap());
+    world
+}
+
+/// Pell asked who founded the archive, and her answer standing.
+fn founders_answered(world: &WorldSpec) -> Engine<'_> {
+    let mut engine = reader(world);
     engine.execute(Talk("archivist".into())).unwrap();
     engine.execute(ChooseDialogue(2)).unwrap();
     engine.execute(ChooseDialogue(1)).unwrap();
-    // The locked question is still there to see, so back still leads back.
-    assert_eq!(texts(&engine), ["Let me ask something else."]);
-    engine.execute(ChooseDialogue(1)).unwrap();
+    engine
+}
+
+const BACK: &str = "Let me ask something else.";
+
+#[test]
+fn an_answer_lists_the_hub_s_locked_question_as_locked() {
+    let world = with_node("questions", |hub| {
+        hub.choices[1].requires = Some(Condition::Flag {
+            flag: "vault_open".into(),
+        });
+        hub.choices[1].blocked_text = Some("She is not ready to say.".into());
+    });
+    let mut engine = founders_answered(&world);
     let options = engine.dialogue_choices();
     assert_eq!(options[0].text, "Why must it be so quiet?");
     assert_eq!(
@@ -429,6 +440,42 @@ fn back_stays_while_the_hub_lists_a_locked_question() {
         Some("She is not ready to say.")
     );
     assert_eq!(options[1].text, "That is all. Thank you.");
+    assert!(engine.execute(ChooseDialogue(1)).is_err());
+}
+
+#[test]
+fn back_beside_a_follow_up_stays_until_the_hub_offers_only_leaving() {
+    let world = with_node("founders", |answer| {
+        let mut follow_up = answer.choices[0].clone();
+        follow_up.text = "And before them?".into();
+        follow_up.back = false;
+        follow_up.next = Some("founders".into());
+        answer.choices.insert(0, follow_up);
+    });
+    let mut engine = founders_answered(&world);
+    assert_eq!(texts(&engine), ["And before them?", BACK]);
+    engine.execute(ChooseDialogue(2)).unwrap();
+    engine.execute(ChooseDialogue(1)).unwrap();
+    // Both questions are used, and this answer has no follow-up.
+    assert_eq!(texts(&engine), ["That is all. Thank you."]);
+}
+
+#[test]
+fn hubs_that_only_lead_back_to_each_other_can_be_gone_between() {
+    let world = with_node("questions", |hub| {
+        let mut back = hub.choices[2].clone();
+        back.text = "Back to what you said.".into();
+        back.back = true;
+        back.next = Some("founders".into());
+        back.effects.clear();
+        hub.choices = vec![hub.choices[0].clone(), back];
+    });
+    let mut engine = founders_answered(&world);
+    assert_eq!(texts(&engine), [BACK]);
+    engine.execute(ChooseDialogue(1)).unwrap();
+    assert_eq!(texts(&engine), ["Back to what you said."]);
+    engine.execute(ChooseDialogue(1)).unwrap();
+    assert_eq!(texts(&engine), [BACK]);
 }
 
 #[test]
