@@ -260,9 +260,9 @@ proves the complete single-player loop with authored content.
   a lasting `when` (`fleeting_fact`), derived by `Engine::evidence_facts` and
   announced as `EvidenceFactLearned`; dialogue choices with an `id`, asked
   `once` (saved as `GameState.taken_choices`, checked on load) or going
-  `back` to a hub until it offers only leaving (`once_without_id`,
-  `invalid_back`); unavailable choices listed with `blocked_text`
-  (`DialogueOption`, refused with `ChoiceBlocked`,
+  `back` to a hub, whose choices are listed under an answer with no other
+  reply (`once_without_id`, `invalid_back`); unavailable choices listed with
+  `blocked_text` (`DialogueOption`, refused with `ChoiceBlocked`,
   `unconditional_blocked_text`); and language overlays in `text/<tag>.json`
   (`missing_translation`, `unused_translation`, `invalid_translation`,
   `WorldSpec::in_language`, `realmkit play --language`, `realmkit text`).
