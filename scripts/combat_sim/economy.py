@@ -119,10 +119,12 @@ class Economy:
                 self.purse[m], self.stock[m] = self.targets(m)
 
     def good(self, item: str) -> dict[str, Any]:
-        return next(g for g in self.raw["goods"] if g["item"] == item)
+        goods: list[dict[str, Any]] = self.raw["goods"]
+        return next(g for g in goods if g["item"] == item)
 
     def market(self, location: str) -> dict[str, Any]:
-        return next(m for m in self.raw["markets"] if m["location"] == location)
+        markets: list[dict[str, Any]] = self.raw["markets"]
+        return next(m for m in markets if m["location"] == location)
 
     def villages(self, town: str) -> list[str]:
         return [m["location"] for m in self.raw["markets"] if m.get("town") == town]
